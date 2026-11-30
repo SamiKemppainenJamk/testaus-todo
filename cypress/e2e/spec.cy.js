@@ -110,6 +110,24 @@ describe('Todo application', () => {
     });
   });
 
+  it('filters tasks by priority and toggles the active filter off', () => {
+    createTask({ topic: 'Low task', priority: 'low' });
+    createTask({ topic: 'Medium task', priority: 'medium' });
+    createTask({ topic: 'High task', priority: 'high' });
+
+    for (const priority of ['high', 'medium', 'low']) {
+      cy.get(`.legend [data-priority="${priority}"]`)
+        .click()
+        .should('have.attr', 'aria-pressed', 'true');
+      cy.get('#task-list .task').should('have.length', 1);
+      cy.get(`#task-list .prio-${priority}`).should('be.visible');
+    }
+
+    cy.get('.legend [data-priority="low"]').click();
+    cy.get('#task-list .task').should('have.length', 3);
+    cy.get('.legend button').should('have.attr', 'aria-pressed', 'false');
+  });
+
   it('creates a done task in the completed section and visually marks it done', () => {
     createTask({ topic: 'Open task', priority: 'high', status: 'todo' });
     createTask({ topic: 'Finished task', priority: 'low', status: 'done' });

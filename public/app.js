@@ -46,20 +46,30 @@ const list = /** @type {HTMLUListElement} */ (
 const emptyState = /** @type {HTMLElement} */ (
   document.getElementById('empty-state')
 );
+const legend = /** @type {HTMLElement} */ (
+  document.querySelector('.legend')
+);
 
 // State
 let tasks = loadTasks();
+let activePriorityFilter = null;
 
 // Render
 function render() {
   list.innerHTML = '';
-  if (!tasks.length) {
+  const visibleTasks = sortTasks(tasks).filter(
+    (task) => !activePriorityFilter || task.priority === activePriorityFilter,
+  );
+  if (!visibleTasks.length) {
     emptyState.style.display = 'block';
+    emptyState.textContent = tasks.length
+      ? 'No tasks match this priority.'
+      : 'No tasks yet. Add your first task above.';
     return;
   }
   emptyState.style.display = 'none';
 
-  sortTasks(tasks).forEach((t) => {
+  visibleTasks.forEach((t) => {
     const li = document.createElement('li');
     li.className = 'task' + (t.completed ? ' done' : '');
     li.dataset.id = t.id;
@@ -88,6 +98,24 @@ function render() {
     list.appendChild(li);
   });
 }
+
+legend.addEventListener('click', (e) => {
+  const target = /** @type {HTMLElement} */ (e.target);
+  const button = target.closest('button[data-priority]');
+  if (!button || !legend.contains(button)) return;
+
+  const priority = button.dataset.priority;
+  if (!['low', 'medium', 'high'].includes(priority)) return;
+
+  activePriorityFilter = activePriorityFilter === priority ? null : priority;
+  legend.querySelectorAll('button[data-priority]').forEach((filterButton) => {
+    filterButton.setAttribute(
+      'aria-pressed',
+      String(filterButton.dataset.priority === activePriorityFilter),
+    );
+  });
+  render();
+});
 
 // Form handling
 form.addEventListener('submit', (e) => {
