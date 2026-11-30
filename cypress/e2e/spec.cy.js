@@ -29,6 +29,7 @@ describe('Todo application', () => {
     cy.reload();
   });
 
+  // Testaa lomakkeen oletusarvot ja tehtävälistan tyhjän tilan.
   it('shows the initial form and empty state', () => {
     cy.contains('h1', 'Basic CRUD ToDo web app').should('be.visible');
     cy.contains('#form-title', 'Create Task').should('be.visible');
@@ -41,8 +42,11 @@ describe('Todo application', () => {
     cy.get('#empty-state')
       .should('be.visible')
       .and('contain', 'No tasks yet. Add your first task above.');
+    cy.contains('.filter-label', 'Valitse filtteri').should('be.visible');
+    cy.get('.legend button').should('have.length', 3);
   });
 
+  // Testaa tehtävän luomisen, tietojen näyttämisen ja tallentumisen uudelleenlatauksessa.
   it('creates a task with priority and status, then persists it after reload', () => {
     createTask({
       topic: 'Write Cypress tests',
@@ -72,6 +76,7 @@ describe('Todo application', () => {
     getTask('Write Cypress tests').should('be.visible');
   });
 
+  // Testaa aiheen ja kuvauksen välilyöntien poistamisen sekä tyhjän kuvauksen.
   it('trims topic and description whitespace and supports an empty description', () => {
     cy.get('#topic').type('  Trimmed task  ');
     cy.get('#description').type('  Trimmed description  ');
@@ -86,6 +91,7 @@ describe('Todo application', () => {
     getTask('No description task').find('.desc').should('have.text', '');
   });
 
+  // Testaa, ettei tehtävää luoda ilman aihetta ja että aiheen pituus on rajattu.
   it('does not create a task without a topic and rejects more than 120 characters', () => {
     cy.get('#save-btn').click();
     cy.get('#task-list .task').should('not.exist');
@@ -95,6 +101,7 @@ describe('Todo application', () => {
     cy.get('#topic').invoke('val').should('have.length', 120);
   });
 
+  // Testaa tehtävien prioriteetti- ja aikajärjestyksen.
   it('orders incomplete tasks by priority and then newest first', () => {
     createTask({ topic: 'Low task', priority: 'low' });
     createTask({ topic: 'Medium task', priority: 'medium' });
@@ -110,24 +117,77 @@ describe('Todo application', () => {
     });
   });
 
-  it('filters tasks by priority and toggles the active filter off', () => {
+  // Testaa, että High-suodatin näyttää vain korkean prioriteetin tehtävät.
+  it('filters tasks to high priority', () => {
     createTask({ topic: 'Low task', priority: 'low' });
     createTask({ topic: 'Medium task', priority: 'medium' });
     createTask({ topic: 'High task', priority: 'high' });
 
-    for (const priority of ['high', 'medium', 'low']) {
-      cy.get(`.legend [data-priority="${priority}"]`)
-        .click()
-        .should('have.attr', 'aria-pressed', 'true');
-      cy.get('#task-list .task').should('have.length', 1);
-      cy.get(`#task-list .prio-${priority}`).should('be.visible');
-    }
-
-    cy.get('.legend [data-priority="low"]').click();
-    cy.get('#task-list .task').should('have.length', 3);
-    cy.get('.legend button').should('have.attr', 'aria-pressed', 'false');
+    cy.get('.legend [data-priority="high"]')
+      .click()
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('#task-list .task').should('have.length', 1);
+    cy.get('#task-list .title').should('have.text', 'High task');
   });
 
+  // Testaa, että Medium-suodatin näyttää vain keskitason prioriteetin tehtävät.
+  it('filters tasks to medium priority', () => {
+    createTask({ topic: 'Low task', priority: 'low' });
+    createTask({ topic: 'Medium task', priority: 'medium' });
+    createTask({ topic: 'High task', priority: 'high' });
+
+    cy.get('.legend [data-priority="medium"]')
+      .click()
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('#task-list .task').should('have.length', 1);
+    cy.get('#task-list .title').should('have.text', 'Medium task');
+  });
+
+  // Testaa, että Low-suodatin näyttää vain matalan prioriteetin tehtävät.
+  it('filters tasks to low priority', () => {
+    createTask({ topic: 'Low task', priority: 'low' });
+    createTask({ topic: 'Medium task', priority: 'medium' });
+    createTask({ topic: 'High task', priority: 'high' });
+
+    cy.get('.legend [data-priority="low"]')
+      .click()
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('#task-list .task').should('have.length', 1);
+    cy.get('#task-list .title').should('have.text', 'Low task');
+  });
+
+  // Testaa, että aktiivisen suodattimen uudelleen valitseminen näyttää kaikki tehtävät.
+  it('clears the active priority filter when clicked again', () => {
+    createTask({ topic: 'Low task', priority: 'low' });
+    createTask({ topic: 'Medium task', priority: 'medium' });
+    createTask({ topic: 'High task', priority: 'high' });
+
+    cy.get('.legend [data-priority="low"]').click();
+    cy.get('#task-list .task').should('have.length', 1);
+    cy.get('.legend [data-priority="low"]').click();
+
+    cy.get('#task-list .task').should('have.length', 3);
+    cy.get('.legend button').each(($button) => {
+      expect($button).to.have.attr('aria-pressed', 'false');
+    });
+  });
+
+  // Testaa viestiä ja palautumista tilanteessa, jossa suodatin ei löydä tehtäviä.
+  it('shows an empty result message when no tasks match the filter', () => {
+    createTask({ topic: 'Low task', priority: 'low' });
+
+    cy.get('.legend [data-priority="high"]').click();
+    cy.get('#task-list .task').should('not.exist');
+    cy.get('#empty-state')
+      .should('be.visible')
+      .and('have.text', 'No tasks match this priority.');
+
+    cy.get('.legend [data-priority="high"]').click();
+    cy.get('#task-list .task').should('have.length', 1);
+    cy.get('#empty-state').should('not.be.visible');
+  });
+
+  // Testaa valmiin tehtävän ulkoasun ja tilamerkinnän.
   it('creates a done task in the completed section and visually marks it done', () => {
     createTask({ topic: 'Open task', priority: 'high', status: 'todo' });
     createTask({ topic: 'Finished task', priority: 'low', status: 'done' });
@@ -147,6 +207,7 @@ describe('Todo application', () => {
       .should('have.text', 'Open task');
   });
 
+  // Testaa tehtävän kaikkien kenttien muokkaamisen ilman kaksoiskappaletta.
   it('edits every task field without creating a duplicate', () => {
     createTask({
       topic: 'Original task',
@@ -181,6 +242,7 @@ describe('Todo application', () => {
     cy.contains('.title', 'Original task').should('not.exist');
   });
 
+  // Testaa luonti- ja muokkauslomakkeen tyhjentämisen tallentamatta muutoksia.
   it('resets create and edit forms without saving unsaved changes', () => {
     cy.get('#topic').type('Unsaved create');
     cy.get('#priority').select('high');
@@ -209,6 +271,7 @@ describe('Todo application', () => {
     getTask('Editable task').should('not.have.class', 'done');
   });
 
+  // Testaa tehtävän suorittamisen, kumoamisen ja tilan säilymisen uudelleenlatauksessa.
   it('completes and undoes a task, updating status, style and persistence', () => {
     createTask({ topic: 'Complete me', priority: 'medium', status: 'in-progress' });
 
@@ -227,6 +290,7 @@ describe('Todo application', () => {
     getTask('Complete me').contains('button', 'Complete').should('be.visible');
   });
 
+  // Testaa muun kuin Done-tilan säilymisen valmiin tehtävän suoritusmerkinnän kumoamisessa.
   it('preserves a non-done status when undoing a task that is also completed', () => {
     createTask({ topic: 'Non-done undo', priority: 'medium', status: 'in-progress' });
 
@@ -241,6 +305,7 @@ describe('Todo application', () => {
     getTask('Non-done undo').contains('.badge', 'Blocked').should('be.visible');
   });
 
+  // Testaa poiston perumisen, vahvistamisen ja tyhjän tilan palautumisen.
   it('cancels deletion or confirms deletion and restores the empty state', () => {
     createTask({ topic: 'Keep me', priority: 'low' });
     createTask({ topic: 'Delete me', priority: 'high' });
@@ -271,6 +336,7 @@ describe('Todo application', () => {
     });
   });
 
+  // Testaa, että aiheen ja kuvauksen HTML-tyylinen teksti näytetään kirjaimellisesti.
   it('renders topic and description HTML-looking text literally', () => {
     createTask({
       topic: '<b>Literal topic</b>',
@@ -287,6 +353,7 @@ describe('Todo application', () => {
     });
   });
 
+  // Testaa palvelimen health- ja version-rajapintojen vastaukset.
   it('serves health and version metadata endpoints', () => {
     cy.request(`${APP_URL}/health`).then((response) => {
       expect(response.status).to.equal(200);
